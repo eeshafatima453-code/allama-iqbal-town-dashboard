@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Illegal Commercial Penalty Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body { font-family: Arial; background:#f4f6f9; padding:20px; }
+
+h2 { text-align:center; }
+
+.cards { display:flex; gap:10px; margin-bottom:20px; }
+.card { flex:1; padding:15px; color:white; text-align:center; border-radius:8px; }
+.green { background:green; }
+.red { background:red; }
+.blue { background:blue; }
+.orange { background:orange; }
+
+table { width:100%; border-collapse:collapse; background:white; }
+th, td { border:1px solid #ddd; padding:8px; text-align:center; }
+th { background:#2c3e50; color:white; }
+
+.paid { color:green; font-weight:bold; }
+.partial { color:blue; font-weight:bold; }
+.unpaid { color:red; font-weight:bold; }
+
+.block { background:#ddd; font-weight:bold; }
+</style>
+</head>
+
+<body>
+
+<h2>Illegal Commercial Penalty Dashboard</h2>
+
+<div class="cards">
+<div class="card green">Paid<br><span id="paid">0</span></div>
+<div class="card blue">Partial<br><span id="partial">0</span></div>
+<div class="card red">Not Paid<br><span id="unpaid">0</span></div>
+<div class="card orange">Total<br><span id="total">0</span></div>
+</div>
+
+<table>
+<thead>
+<tr>
+<th>SR No</th>
+<th>Property</th>
+<th>Owner</th>
+<th>Area</th>
+<th>Status</th>
+<th>Amount</th>
+</tr>
+</thead>
+<tbody id="table"></tbody>
+</table>
+
+<canvas id="chart"></canvas>
+
+<script>
+async function loadData() {
+    const res = await fetch('data.csv');
+    const text = await res.text();
+
+    const rows = text.split('\n');
+
+    let paid=0, partial=0, unpaid=0;
+    let html="";
+
+    rows.forEach(row => {
+        if(!row.trim()) return;
+
+        const cols = row.split(',');
+
+        // Detect BLOCK names like BADAR, CHANAB etc
+        if(cols[0] && isNaN(cols[0]) && cols.length < 5){
+            html += `<tr class="block"><td colspan="6">${cols[0]}</td></tr>`;
+            return;
+        }
+
+        // Skip header rows
+        if(cols[0].includes("SR") || cols.length < 5) return;
+
+        let status = cols[4] ? cols[4].trim() : "Not Paid";
+        let cls = "unpaid";
+
+        if(status === "Paid"){ paid++; cls="paid"; }
+        else if(status === "Partial"){ partial++; cls="partial"; }
+        else { unpaid++; }
+
+        html += `<tr>
+        <td>${cols[0]}</td>
+        <td>${cols[1] || ''}</td>
+        <td>${cols[2] || ''}</td>
+        <td>${cols[3] || ''}</td>
+        <td class="${cls}">${status}</td>
+        <td>${cols[5] || ''}</td>
+        </tr>`;
+    });
+
+    document.getElementById("table").innerHTML = html;
+
+    document.getElementById("paid").innerText = paid;
+    document.getElementById("partial").innerText = partial;
+    document.getElementById("unpaid").innerText = unpaid;
+    document.getElementById("total").innerText = paid+partial+unpaid;
+
+    new Chart(document.getElementById("chart"), {
+        type: 'pie',
+        data: {
+            labels: ['Paid','Partial','Not Paid'],
+            datasets: [{
+                data: [paid, partial, unpaid],
+                backgroundColor: ['green','blue','red']
+            }]
+        }
+    });
+}
+
+loadData();
+</script>
+
+</body>
+</html>
